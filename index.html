@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanzas Familiares</title>
+    <meta name="description" content="Aplicación web para la gestión de finanzas y gastos familiares.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- VIEW: WELCOME / PROFILE CREATION -->
+    <section class="view active-view" id="view-welcome">
+        <div class="welcome-container">
+            <div class="welcome-card glass-panel">
+                <div class="welcome-logo">✨</div>
+                <h2>¡Bienvenido a MisFinanzas!</h2>
+                <p>Protege tu información con un nombre y un PIN de acceso.</p>
+                <form id="profile-form">
+                    <div class="form-group">
+                        <label for="profile-name">Tu nombre o perfil</label>
+                        <input type="text" id="profile-name" placeholder="Ej. Alex, Papá..." required>
+                    </div>
+                    <div class="form-group">
+                        <label for="profile-pin">PIN de seguridad</label>
+                        <input type="password" id="profile-pin" placeholder="****" maxlength="6" required>
+                        <small style="color: var(--text-secondary); font-size: 0.7rem; margin-top: 0.5rem; display: block;">Si el perfil no existe, este será tu nuevo PIN.</small>
+                    </div>
+                    <button type="submit" class="btn-primary">🔐 Entrar con Seguridad</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN APP CONTAINER (Hidden by default) -->
+    <div class="app-container" id="main-app" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <header class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">✨</div>
+                <h1>MisFinanzas</h1>
+            </div>
+            <div class="user-info">
+                <p class="user-label">Perfil activo</p>
+                <div class="user-name-wrapper">
+                    <p class="user-name" id="display-user-name">Usuario</p>
+                    <button class="btn-icon-small" id="btn-edit-name" title="Editar nombre">✏️</button>
+                </div>
+                <button class="btn-text-small" id="btn-change-profile">Cambiar perfil</button>
+            </div>
+            <nav class="nav-menu">
+                <button class="nav-btn active" id="nav-home">🏠 Registrar</button>
+                <button class="nav-btn" id="nav-details">📊 Reporte Detallado</button>
+            </nav>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- VIEW: HOME (Add Transaction) -->
+            <section class="view active-view" id="view-home">
+                <div class="home-container">
+                    <header class="view-header centered">
+                        <h2>¿Qué registramos hoy, <span id="welcome-user-name"></span>?</h2>
+                        <p class="subtitle">Añade tus ingresos y gastos rápidamente</p>
+                    </header>
+
+                    <div class="glass-panel form-panel main-form">
+                        <form id="transaction-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="date">Fecha</label>
+                                    <input type="date" id="date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="desc">Descripción</label>
+                                    <input type="text" id="desc" placeholder="Ej. Cena, Quincena..." required>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="amount">Cantidad</label>
+                                    <div class="amount-input-wrapper">
+                                        <select id="currency" class="currency-select">
+                                            <option value="Q">Q</option>
+                                            <option value="$">$</option>
+                                        </select>
+                                        <input type="number" id="amount" placeholder="0.00" step="0.01" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="transaction_type">Tipo de Movimiento</label>
+                                    <select id="transaction_type" required>
+                                        <option value="expense_cash">📉 Gasto en Efectivo</option>
+                                        <option value="income_cash">📈 Ingreso en Efectivo</option>
+                                        <option value="expense_bank">💳 Gasto con Banco/Tarjeta</option>
+                                        <option value="income_bank">🏦 Ingreso al Banco</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="category">Categoría</label>
+                                <select id="category" required>
+                                    <option value="Comida">🍕 Comida</option>
+                                    <option value="Transporte">🚗 Transporte</option>
+                                    <option value="Vivienda">🏠 Vivienda</option>
+                                    <option value="Entretenimiento">🎮 Entretenimiento</option>
+                                    <option value="Salud">🏥 Salud</option>
+                                    <option value="Ingresos">💰 Ingresos / Varios</option>
+                                    <option value="Otros">📦 Otros</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn-primary">💾 Guardar Movimiento</button>
+                        </form>
+                    </div>
+
+                    <div class="recent-home">
+                        <h3>Tus últimos 5 movimientos</h3>
+                        <ul class="transaction-list" id="home-transaction-list">
+                        </ul>
+                        <button class="btn-secondary" id="go-to-details">Ver todo el historial y gráficas →</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: DETAILS (Full Dashboard) -->
+            <section class="view" id="view-details" style="display: none;">
+                <header class="view-header">
+                    <h2>Reporte Detallado</h2>
+                    <p class="subtitle">Análisis completo de tus finanzas</p>
+                </header>
+
+                <div class="cards-grid">
+                    <div class="summary-card balance">
+                        <div class="card-icon balance-icon">💰</div>
+                        <div class="card-info">
+                            <h3>Saldo Total</h3>
+                            <p class="amount" id="total-balance">$0.00</p>
+                        </div>
+                    </div>
+                    <div class="summary-card income">
+                        <div class="card-icon income-icon">↗️</div>
+                        <div class="card-info">
+                            <h3>Ingresos Totales</h3>
+                            <p class="amount" id="total-income">$0.00</p>
+                        </div>
+                    </div>
+                    <div class="summary-card expense">
+                        <div class="card-icon expense-icon">↘️</div>
+                        <div class="card-info">
+                            <h3>Gastos Totales</h3>
+                            <p class="amount" id="total-expense">$0.00</p>
+                        </div>
+                    </div>
+                    <div class="summary-card cash">
+                        <div class="card-icon cash-icon">💵</div>
+                        <div class="card-info">
+                            <h3>En Efectivo</h3>
+                            <p class="amount" id="total-cash">$0.00</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="glass-panel chart-panel">
+                        <h3>Distribución por Categoría</h3>
+                        <div class="chart-container">
+                            <canvas id="expenseChart"></canvas>
+                        </div>
+                        <div class="category-summary" id="category-summary-list"></div>
+                    </div>
+                    <div class="glass-panel">
+                        <div class="list-header">
+                            <h3>Historial de Movimientos</h3>
+                            <button class="btn-text" onclick="exportToCSV()">📥 Exportar CSV</button>
+                        </div>
+                        <ul class="transaction-list" id="full-transaction-list">
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
