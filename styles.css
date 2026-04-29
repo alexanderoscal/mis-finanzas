@@ -546,8 +546,68 @@ body {
 
 /* Responsive */
 @media (max-width: 768px) {
-    .app-container { flex-direction: column; }
-    .sidebar { width: 100%; flex-direction: row; justify-content: space-between; padding: 1rem; }
-    .nav-menu { flex-direction: row; }
-    .form-row { grid-template-columns: 1fr; }
+    body {
+        font-size: 16px; /* Base más grande para móviles */
+    }
+
+    .app-container { 
+        flex-direction: column; 
+    }
+
+    .sidebar { 
+        width: 100%; 
+        flex-direction: column; 
+        padding: 1rem; 
+        gap: 1rem;
+    }
+
+    .user-info {
+        padding: 0.5rem 0;
+        margin-bottom: 0.5rem;
+    }
+
+    .nav-menu { 
+        flex-direction: row; 
+        gap: 0.5rem;
+    }
+
+    .nav-btn {
+        flex: 1;
+        text-align: center;
+        font-size: 0.9rem;
+        padding: 0.6rem 0.5rem;
+    }
+
+    .main-content {
+        padding: 1rem;
+    }
+
+    .glass-panel {
+        padding: 1.25rem;
+    }
+
+    /* Evitar zoom automático en iOS al tocar inputs */
+    .form-group input, 
+    .form-group select, 
+    .currency-select {
+        font-size: 16px !important; 
+        padding: 0.75rem 1rem;
+    }
+
+    .form-row { 
+        grid-template-columns: 1fr; 
+        gap: 0;
+    }
+
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .welcome-card {
+        padding: 2rem 1.5rem !important;
+    }
+
+    .view-header h2 {
+        font-size: 1.5rem;
+    }
 }
