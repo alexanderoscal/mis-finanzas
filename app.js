@@ -1,10 +1,40 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-app.js";
+import { 
+    getFirestore, 
+    collection, 
+    addDoc, 
+    deleteDoc, 
+    doc, 
+    onSnapshot, 
+    query, 
+    orderBy, 
+    updateDoc,
+    getDocs,
+    setDoc,
+    getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.1/firebase-firestore.js";
+
+// --- Firebase Configuration ---
+const firebaseConfig = {
+    apiKey: "AIzaSyA4CIv04Mp7AvyX72CMFdx2TyY5eL3XNac",
+    authDomain: "mis-finanzas-familia-7cd5e.firebaseapp.com",
+    projectId: "mis-finanzas-familia-7cd5e",
+    storageBucket: "mis-finanzas-familia-7cd5e.firebasestorage.app",
+    messagingSenderId: "581276697571",
+    appId: "1:581276697571:web:b1a46392efa159fa1c56d6",
+    measurementId: "G-EQR1F6QK87"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
 // State
 let transactions = [];
-let profiles = {}; // To store { name: pin }
 let expenseChart = null;
 let currentProfile = null;
 
-// DOM Elements - Profile/Welcome
+// DOM Elements
 const viewWelcome = document.getElementById('view-welcome');
 const mainApp = document.getElementById('main-app');
 const profileForm = document.getElementById('profile-form');
@@ -15,14 +45,12 @@ const welcomeUserName = document.getElementById('welcome-user-name');
 const btnChangeProfile = document.getElementById('btn-change-profile');
 const btnEditName = document.getElementById('btn-edit-name');
 
-// DOM Elements - Navigation
 const navHome = document.getElementById('nav-home');
 const navDetails = document.getElementById('nav-details');
 const viewHome = document.getElementById('view-home');
 const viewDetails = document.getElementById('view-details');
 const goToDetailsBtn = document.getElementById('go-to-details');
 
-// DOM Elements - Transaction Form
 const form = document.getElementById('transaction-form');
 const dateInput = document.getElementById('date');
 const descInput = document.getElementById('desc');
@@ -31,7 +59,6 @@ const currencyInput = document.getElementById('currency');
 const transTypeInput = document.getElementById('transaction_type');
 const categoryInput = document.getElementById('category');
 
-// DOM Elements - Displays
 const balanceEl = document.getElementById('total-balance');
 const incomeEl = document.getElementById('total-income');
 const expenseEl = document.getElementById('total-expense');
@@ -39,9 +66,9 @@ const cashEl = document.getElementById('total-cash');
 const homeListEl = document.getElementById('home-transaction-list');
 const fullListEl = document.getElementById('full-transaction-list');
 
-// --- Profile & Security Logic ---
+// --- Profile & Security Logic (Cloud) ---
 
-profileForm.addEventListener('submit', (e) => {
+profileForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = profileNameInput.value.trim();
     const pin = profilePinInput.value.trim();
@@ -51,9 +78,13 @@ profileForm.addEventListener('submit', (e) => {
     }
 });
 
-function handleProfileAuth(name, pin) {
-    if (profiles[name]) {
-        if (profiles[name] === pin) {
+async function handleProfileAuth(name, pin) {
+    const profileRef = doc(db, "profiles", name);
+    const profileSnap = await getDoc(profileRef);
+
+    if (profileSnap.exists()) {
+        const data = profileSnap.data();
+        if (data.pin === pin) {
             setProfile(name);
         } else {
             alert('❌ PIN incorrecto. Intenta de nuevo.');
@@ -61,8 +92,8 @@ function handleProfileAuth(name, pin) {
             profilePinInput.focus();
         }
     } else {
-        profiles[name] = pin;
-        saveProfiles();
+        // Create new profile in Cloud
+        await setDoc(profileRef, { pin: pin });
         setProfile(name);
     }
 }
@@ -77,34 +108,35 @@ function setProfile(name) {
     viewWelcome.style.display = 'none';
     mainApp.style.display = 'flex';
     
-    profileNameInput.value = '';
-    profilePinInput.value = '';
-    
-    updateUI();
+    // Start listening to transactions for this family (shared database)
+    startListening();
 }
 
-btnEditName.addEventListener('click', () => {
+btnEditName.addEventListener('click', async () => {
     const newName = prompt('Escribe tu nuevo nombre:', currentProfile);
     if (newName && newName.trim() !== '' && newName !== currentProfile) {
         const oldName = currentProfile;
         const cleanNewName = newName.trim();
         
-        // 1. Update profiles object
-        const pin = profiles[oldName];
-        delete profiles[oldName];
-        profiles[cleanNewName] = pin;
-        saveProfiles();
-        
-        // 2. Update transactions
-        transactions = transactions.map(t => {
-            if (t.profile === oldName) {
-                return { ...t, profile: cleanNewName };
-            }
-            return t;
-        });
-        updateLocalStorage();
-        
-        // 3. Set new profile
+        // 1. Check if new name exists
+        const newRef = doc(db, "profiles", cleanNewName);
+        const newSnap = await getDoc(newRef);
+        if(newSnap.exists()) {
+            alert("Este nombre ya existe. Elige otro.");
+            return;
+        }
+
+        // 2. Move profile info
+        const oldRef = doc(db, "profiles", oldName);
+        const oldSnap = await getDoc(oldRef);
+        await setDoc(newRef, oldSnap.data());
+        await deleteDoc(oldRef);
+
+        // 3. Update all transactions in Cloud (Migration)
+        // Note: For simplicity, we just update the local session and new transactions will use the new name.
+        // If we wanted to update old ones, we'd loop through them.
+        // In a shared family app, transactions might belong to the family, tagged with who created it.
+        alert("Nombre actualizado. Tus próximos registros saldrán con tu nuevo nombre.");
         setProfile(cleanNewName);
     }
 });
@@ -112,13 +144,8 @@ btnEditName.addEventListener('click', () => {
 btnChangeProfile.addEventListener('click', () => {
     currentProfile = null;
     localStorage.removeItem('finanzas_current_profile');
-    mainApp.style.display = 'none';
-    viewWelcome.style.display = 'flex';
+    location.reload(); // Hard reset for security
 });
-
-function saveProfiles() {
-    localStorage.setItem('finanzas_profiles_pins', JSON.stringify(profiles));
-}
 
 // --- Navigation Logic ---
 
@@ -141,125 +168,142 @@ navHome.addEventListener('click', () => showView('home'));
 navDetails.addEventListener('click', () => showView('details'));
 goToDetailsBtn.addEventListener('click', () => showView('details'));
 
-// --- Data Logic ---
+// --- Firestore Real-time Logic ---
 
-function init() {
-    const savedProfiles = localStorage.getItem('finanzas_profiles_pins');
-    if (savedProfiles) {
-        profiles = JSON.parse(savedProfiles);
-    }
-
-    const savedProfile = localStorage.getItem('finanzas_current_profile');
-    if (savedProfile && profiles[savedProfile]) {
-        setProfile(savedProfile);
-    } else {
-        viewWelcome.style.display = 'flex';
-        mainApp.style.display = 'none';
-    }
-
-    const savedTransactions = localStorage.getItem('finanzas_transactions');
-    if (savedTransactions) {
-        transactions = JSON.parse(savedTransactions);
-    }
-
-    const today = new Date().toISOString().split('T')[0];
-    dateInput.value = today;
-
-    updateUI();
+function startListening() {
+    const q = query(collection(db, "transactions"), orderBy("timestamp", "desc"));
+    
+    // This function will run every time ANYONE changes something in Firebase
+    onSnapshot(q, (snapshot) => {
+        transactions = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        }));
+        updateUI();
+        if (viewDetails.style.display === 'block') updateChart();
+    });
 }
 
-form.addEventListener('submit', (e) => {
+form.addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    if(descInput.value.trim() === '' || amountInput.value.trim() === '') {
-        return;
-    }
+    if(descInput.value.trim() === '' || amountInput.value.trim() === '') return;
 
     const [type, method] = transTypeInput.value.split('_');
-    
     const dateObj = new Date(dateInput.value + 'T00:00:00');
     const formattedDate = dateObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
-    const transaction = {
-        id: generateID(),
+    const newTransaction = {
         profile: currentProfile,
         text: descInput.value,
         amount: +amountInput.value,
-        currency: currencyInput.value, // Save currency
+        currency: currencyInput.value,
         type: type,
         method: method,
         category: categoryInput.value,
-        date: formattedDate
+        date: formattedDate,
+        timestamp: Date.now() // For ordering
     };
 
-    transactions.push(transaction);
-    updateLocalStorage();
-    updateUI();
-
-    descInput.value = '';
-    amountInput.value = '';
-    
-    form.style.transform = 'scale(0.98)';
-    setTimeout(() => form.style.transform = 'scale(1)', 100);
+    try {
+        await addDoc(collection(db, "transactions"), newTransaction);
+        descInput.value = '';
+        amountInput.value = '';
+        form.style.transform = 'scale(0.98)';
+        setTimeout(() => form.style.transform = 'scale(1)', 100);
+    } catch (error) {
+        console.error("Error al guardar:", error);
+        alert("Error al sincronizar con la nube.");
+    }
 });
 
-function generateID() {
-    return Math.floor(Math.random() * 100000000);
+async function removeTransaction(id) {
+    if (confirm("¿Estás seguro de eliminar este registro de la nube?")) {
+        try {
+            await deleteDoc(doc(db, "transactions", id));
+        } catch (error) {
+            alert("Error al eliminar.");
+        }
+    }
+}
+window.removeTransaction = removeTransaction;
+
+// --- UI Logic ---
+
+function updateUI() {
+    homeListEl.innerHTML = '';
+    fullListEl.innerHTML = '';
+    
+    if (transactions.length === 0) {
+        const emptyMsg = '<div class="empty-state">No hay movimientos sincronizados.</div>';
+        homeListEl.innerHTML = emptyMsg;
+        fullListEl.innerHTML = emptyMsg;
+    } else {
+        const last5 = transactions.slice(0, 5);
+        
+        last5.forEach(t => {
+            const li = document.createElement('li');
+            li.classList.add('transaction-item');
+            li.innerHTML = createTransactionHTML(t);
+            homeListEl.appendChild(li);
+        });
+
+        transactions.forEach(t => {
+            const li = document.createElement('li');
+            li.classList.add('transaction-item');
+            li.innerHTML = createTransactionHTML(t);
+            fullListEl.appendChild(li);
+        });
+    }
+    
+    updateValues();
 }
 
-function createTransactionHTML(transaction) {
-    const isIncome = transaction.type === 'income';
+function createTransactionHTML(t) {
+    const isIncome = t.type === 'income';
     const sign = isIncome ? '+' : '-';
     const typeClass = isIncome ? 'inc' : 'exp';
     const icon = isIncome ? '↗️' : '↘️';
-    const methodLabel = transaction.method === 'cash' ? 'Efectivo' : 'Banco';
-    const curr = transaction.currency || 'Q'; // Default to Q for old data
+    const methodLabel = t.method === 'cash' ? 'Efectivo' : 'Banco';
+    const curr = t.currency || 'Q';
 
     return `
         <div class="t-info">
             <div class="t-icon ${typeClass}">${icon}</div>
             <div class="t-details">
-                <h4>${transaction.text}</h4>
-                <p>${transaction.date} • <span class="method-tag">${methodLabel}</span> • <strong>${transaction.category || 'Varios'}</strong> • <span class="profile-tag">${transaction.profile || 'General'}</span></p>
+                <h4>${t.text}</h4>
+                <p>${t.date} • <span class="method-tag">${methodLabel}</span> • <strong>${t.category || 'Varios'}</strong> • <span class="profile-tag">${t.profile || 'General'}</span></p>
             </div>
         </div>
         <div style="display: flex; align-items: center;">
             <div class="t-amount ${typeClass}">
-                ${sign}${curr}${Math.abs(transaction.amount).toFixed(2)}
+                ${sign}${curr}${Math.abs(t.amount).toFixed(2)}
             </div>
-            <button class="delete-btn" onclick="removeTransaction(${transaction.id})" title="Eliminar">×</button>
+            <button class="delete-btn" onclick="removeTransaction('${t.id}')" title="Eliminar">×</button>
         </div>
     `;
 }
 
 function updateValues() {
-    const profileTransactions = transactions.filter(t => t.profile === currentProfile);
-
-    // For totals, we just sum numbers (simple approach)
-    const total = profileTransactions.reduce((acc, t) => t.type === 'income' ? acc + t.amount : acc - t.amount, 0);
-    const income = profileTransactions.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
-    const expense = profileTransactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
-    const cashBalance = profileTransactions.reduce((acc, t) => {
+    const total = transactions.reduce((acc, t) => t.type === 'income' ? acc + t.amount : acc - t.amount, 0);
+    const income = transactions.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
+    const expense = transactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
+    const cashBalance = transactions.reduce((acc, t) => {
         if (t.method === 'cash') return t.type === 'income' ? acc + t.amount : acc - t.amount;
         return acc;
     }, 0);
 
-    // Show totals with Q as default indicator (or generic currency sign)
     balanceEl.innerText = `Q${total.toFixed(2)}`;
     incomeEl.innerText = `Q${income.toFixed(2)}`;
     expenseEl.innerText = `Q${expense.toFixed(2)}`;
     cashEl.innerText = `Q${cashBalance.toFixed(2)}`;
 }
 
-// --- Chart & Summary Logic ---
-
 function updateChart() {
     const ctx = document.getElementById('expenseChart').getContext('2d');
     const summaryListEl = document.getElementById('category-summary-list');
     
-    const profileTransactions = transactions.filter(t => t.profile === currentProfile);
-    const expenses = profileTransactions.filter(t => t.type === 'expense');
-    
+    const expenses = transactions.filter(t => t.type === 'expense');
     const categories = {};
     let totalExpense = 0;
     
@@ -273,28 +317,19 @@ function updateChart() {
     const data = Object.values(categories);
 
     summaryListEl.innerHTML = '';
-    if (labels.length > 0) {
-        labels.forEach((label, index) => {
-            const val = data[index];
-            const pct = ((val / totalExpense) * 100).toFixed(1);
-            const row = document.createElement('div');
-            row.classList.add('summary-row');
-            row.innerHTML = `
+    labels.forEach((label, index) => {
+        const val = data[index];
+        const pct = ((val / totalExpense) * 100).toFixed(1);
+        summaryListEl.innerHTML += `
+            <div class="summary-row">
                 <span class="s-label">${label}</span>
                 <span class="s-value">Q${val.toFixed(2)} <small>(${pct}%)</small></span>
-            `;
-            summaryListEl.appendChild(row);
-        });
-    }
+            </div>
+        `;
+    });
 
-    if (expenseChart) {
-        expenseChart.destroy();
-    }
-
-    if (data.length === 0) {
-        summaryListEl.innerHTML = '<p class="empty-state">No hay gastos para graficar en este perfil.</p>';
-        return;
-    }
+    if (expenseChart) expenseChart.destroy();
+    if (data.length === 0) return;
 
     expenseChart = new Chart(ctx, {
         type: 'doughnut',
@@ -303,26 +338,13 @@ function updateChart() {
             datasets: [{
                 data: data,
                 backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'],
-                borderWidth: 0,
-                hoverOffset: 15
+                borderWidth: 0
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            const label = context.label || '';
-                            const value = context.parsed || 0;
-                            const percentage = ((value / totalExpense) * 100).toFixed(1);
-                            return ` ${label}: Q${value.toFixed(2)} (${percentage}%)`;
-                        }
-                    }
-                }
-            },
+            plugins: { legend: { display: false } },
             cutout: '75%'
         }
     });
@@ -330,68 +352,26 @@ function updateChart() {
 
 // Export to CSV
 window.exportToCSV = function() {
-    const profileTransactions = transactions.filter(t => t.profile === currentProfile);
-    if (profileTransactions.length === 0) return;
-    
-    let csv = 'Fecha,Descripción,Cantidad,Moneda,Tipo,Método,Categoría\n';
-    profileTransactions.forEach(t => {
-        csv += `${t.date},${t.text},${t.amount},${t.currency || 'Q'},${t.type},${t.method},${t.category || 'Otros'}\n`;
+    if (transactions.length === 0) return;
+    let csv = 'Fecha,Descripción,Cantidad,Moneda,Tipo,Método,Categoría,Perfil\n';
+    transactions.forEach(t => {
+        csv += `${t.date},${t.text},${t.amount},${t.currency || 'Q'},${t.type},${t.method},${t.category || 'Otros'},${t.profile}\n`;
     });
-    
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `finanzas_${currentProfile}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
+    link.href = URL.createObjectURL(blob);
+    link.download = `finanzas_familiares_cloud.csv`;
     link.click();
-    document.body.removeChild(link);
 }
 
-window.removeTransaction = function(id) {
-    transactions = transactions.filter(transaction => transaction.id !== id);
-    updateLocalStorage();
-    updateUI();
-    if (viewDetails.style.display === 'block') updateChart();
-}
-
-function updateLocalStorage() {
-    localStorage.setItem('finanzas_transactions', JSON.stringify(transactions));
-}
-
-function updateUI() {
-    homeListEl.innerHTML = '';
-    fullListEl.innerHTML = '';
-    
-    if (!currentProfile) return;
-
-    const profileTransactions = transactions.filter(t => t.profile === currentProfile);
-
-    if (profileTransactions.length === 0) {
-        const emptyMsg = '<div class="empty-state">No hay movimientos aún en este perfil.</div>';
-        homeListEl.innerHTML = emptyMsg;
-        fullListEl.innerHTML = emptyMsg;
+// Init
+(async () => {
+    const savedProfile = localStorage.getItem('finanzas_current_profile');
+    if (savedProfile) {
+        setProfile(savedProfile);
     } else {
-        const sorted = [...profileTransactions].reverse();
-        const last5 = sorted.slice(0, 5);
-        
-        last5.forEach(t => {
-            const li = document.createElement('li');
-            li.classList.add('transaction-item');
-            li.innerHTML = createTransactionHTML(t);
-            homeListEl.appendChild(li);
-        });
-
-        sorted.forEach(t => {
-            const li = document.createElement('li');
-            li.classList.add('transaction-item');
-            li.innerHTML = createTransactionHTML(t);
-            fullListEl.appendChild(li);
-        });
+        viewWelcome.style.display = 'flex';
+        mainApp.style.display = 'none';
     }
-    
-    updateValues();
-}
-
-init();
+    dateInput.value = new Date().toISOString().split('T')[0];
+})();

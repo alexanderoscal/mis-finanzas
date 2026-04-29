@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Finanzas Familiares</title>
-    <meta name="description" content="Aplicación web para la gestión de finanzas y gastos familiares.">
+    <meta name="description" content="Aplicación web para la gestión de finanzas y gastos familiares con sincronización en la nube.">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -16,7 +16,7 @@
             <div class="welcome-card glass-panel">
                 <div class="welcome-logo">✨</div>
                 <h2>¡Bienvenido a MisFinanzas!</h2>
-                <p>Protege tu información con un nombre y un PIN de acceso.</p>
+                <p>Protege tu información con un nombre y un PIN de acceso (Sincronizado en la nube).</p>
                 <form id="profile-form">
                     <div class="form-group">
                         <label for="profile-name">Tu nombre o perfil</label>
@@ -47,7 +47,7 @@
                     <p class="user-name" id="display-user-name">Usuario</p>
                     <button class="btn-icon-small" id="btn-edit-name" title="Editar nombre">✏️</button>
                 </div>
-                <button class="btn-text-small" id="btn-change-profile">Cambiar perfil</button>
+                <button class="btn-text-small" id="btn-change-profile">Cambiar perfil / Cerrar sesión</button>
             </div>
             <nav class="nav-menu">
                 <button class="nav-btn active" id="nav-home">🏠 Registrar</button>
@@ -63,7 +63,7 @@
                 <div class="home-container">
                     <header class="view-header centered">
                         <h2>¿Qué registramos hoy, <span id="welcome-user-name"></span>?</h2>
-                        <p class="subtitle">Añade tus ingresos y gastos rápidamente</p>
+                        <p class="subtitle">Tus datos se sincronizan automáticamente en la nube</p>
                     </header>
 
                     <div class="glass-panel form-panel main-form">
@@ -128,7 +128,7 @@
             <section class="view" id="view-details" style="display: none;">
                 <header class="view-header">
                     <h2>Reporte Detallado</h2>
-                    <p class="subtitle">Análisis completo de tus finanzas</p>
+                    <p class="subtitle">Análisis completo sincronizado</p>
                 </header>
 
                 <div class="cards-grid">
@@ -184,6 +184,7 @@
         </main>
     </div>
 
-    <script src="app.js"></script>
+    <!-- CARGA DE APP COMO MÓDULO PARA FIREBASE -->
+    <script type="module" src="app.js"></script>
 </body>
 </html>
